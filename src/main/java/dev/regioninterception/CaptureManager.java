@@ -56,6 +56,24 @@ public final class CaptureManager {
         return Collections.unmodifiableCollection(captures.values());
     }
 
+    /** Находится ли блок в уже захваченных слоях этого игрока. */
+    public boolean inOwnLayer(Player p, Block b) {
+        for (Capture c : captures.values()) {
+            if (c.stage <= 0 || !c.owner.equals(p.getUniqueId())
+                    || !c.worldId.equals(b.getWorld().getUID())) continue;
+            ProtectedRegion r = targetRegion(c);
+            if (r == null || r.getType() != RegionType.CUBOID) continue;
+            int[] s = RegionUtil.slab(r, c.side, c.stage);
+            if (s != null
+                    && b.getX() >= s[0] && b.getX() <= s[3]
+                    && b.getY() >= s[1] && b.getY() <= s[4]
+                    && b.getZ() >= s[2] && b.getZ() <= s[5]) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public Capture at(Block b) {
         return captures.get(BlockKey.of(b));
     }

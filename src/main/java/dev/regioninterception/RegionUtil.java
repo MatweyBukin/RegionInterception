@@ -67,6 +67,22 @@ final class RegionUtil {
         return new Scan(null, null, own);
     }
 
+    /**
+     * Блоки уже захваченных слоёв: {minX, minY, minZ, maxX, maxY, maxZ} (включительно).
+     * Считается от ТЕКУЩИХ границ региона, поэтому совпадает с реально снятыми слоями.
+     */
+    static int[] slab(ProtectedRegion target, Capture.Side side, int stage) {
+        if (stage <= 0) return null;
+        BlockVector3 mn = target.getMinimumPoint();
+        BlockVector3 mx = target.getMaximumPoint();
+        return switch (side) {
+            case WEST -> new int[]{mn.x() - stage, mn.y(), mn.z(), mn.x() - 1, mx.y(), mx.z()};
+            case EAST -> new int[]{mx.x() + 1, mn.y(), mn.z(), mx.x() + stage, mx.y(), mx.z()};
+            case NORTH -> new int[]{mn.x(), mn.y(), mn.z() - stage, mx.x(), mx.y(), mn.z() - 1};
+            case SOUTH -> new int[]{mn.x(), mn.y(), mx.z() + 1, mx.x(), mx.y(), mx.z() + stage};
+        };
+    }
+
     /** Сколько слоёв осталось снять со стороны side, прежде чем граница дойдёт до блока PS. */
     static int layersLeft(ProtectedRegion r, Capture.Side side, BlockVector3 ps) {
         BlockVector3 mn = r.getMinimumPoint();

@@ -96,6 +96,25 @@ public final class CaptureListener implements Listener {
         plugin.messages().send(p, key);
     }
 
+    // ------------------------------------------------------------ свои слои
+
+    /** В уже захваченных слоях игрок может ломать и ставить блоки, даже если защита это отменила. */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    public void onOwnLayerBreak(BlockBreakEvent e) {
+        if (e.isCancelled() && captures().inOwnLayer(e.getPlayer(), e.getBlock())) {
+            e.setCancelled(false);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    public void onOwnLayerPlace(BlockPlaceEvent e) {
+        if (plugin.captureItem().isCaptureItem(e.getItemInHand())) return; // обрабатывается в onPlace
+        if (e.isCancelled() && captures().inOwnLayer(e.getPlayer(), e.getBlockPlaced())) {
+            e.setCancelled(false);
+            e.setBuild(true);
+        }
+    }
+
     // ------------------------------------------------------------ ПКМ по блоку
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = false)
