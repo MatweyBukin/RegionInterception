@@ -27,6 +27,7 @@ public final class Capture {
 
     int stage;                       // сколько этапов уже пройдено
     State state = State.WAITING_PAYMENT;
+    long deadline;                   // крайний срок оплаты ресурса (мс), 0 = без ограничения
     long endTime;                    // когда закончится задержка (мс)
     Material reqMaterial = Material.DIAMOND;
     int reqAmount = 1;

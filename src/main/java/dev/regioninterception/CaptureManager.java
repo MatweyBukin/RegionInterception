@@ -10,6 +10,7 @@ import com.sk89q.worldguard.protection.regions.RegionType;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -94,6 +95,8 @@ public final class CaptureManager {
         BlockVector3 ps = RegionUtil.psBlock(region.getId());
         if (ps != null && RegionUtil.layersLeft(region, side, ps) == 0) {
             c.state = Capture.State.REACHED;
+        } else {
+            startWaiting(c);
         }
         captures.put(BlockKey.of(c), c);
         dirty = true;
@@ -165,6 +168,7 @@ public final class CaptureManager {
                 .resolver(Placeholder.unparsed("region", c.regionId))
                 .resolver(Placeholder.unparsed("stage", String.valueOf(c.stage + 1)))
                 .resolver(Placeholder.unparsed("layers", String.valueOf(c.stage)))
+                .resolver(Placeholder.unparsed("timeout", timeLeft(c)))
                 .resolver(Placeholder.unparsed("remaining", remainingLayers(c)))
                 .resolver(Placeholder.unparsed("ps-x", psCoord(c, 0)))
                 .resolver(Placeholder.unparsed("ps-y", psCoord(c, 1)))
@@ -179,6 +183,29 @@ public final class CaptureManager {
                 .resolver(Placeholder.unparsed("z", String.valueOf(c.z)))
                 .resolver(Placeholder.parsed("side", sideName))
                 .build();
+    }
+
+    /** Начинает ожидание ресурса и запускает таймер оплаты (capture.payment-timeout). */
+    private void startWaiting(Capture c) {
+        c.state = Capture.State.WAITING_PAYMENT;
+        long seconds = Math.max(0, plugin.getConfig().getLong("capture.payment-timeout", 600));
+        c.deadline = seconds > 0 ? System.currentTimeMillis() + seconds * 1000L : 0;
+        dirty = true;
+    }
+
+    private String timeLeft(Capture c) {
+        if (c.state != Capture.State.WAITING_PAYMENT || c.deadline <= 0) return "∞";
+        long s = Math.max(0, (c.deadline - System.currentTimeMillis() + 999) / 1000);
+        return String.format("%d:%02d", s / 60, s % 60);
+    }
+
+    private void showActionbar(Capture c, World w, Block b, String key, double radius) {
+        Player owner = Bukkit.getPlayer(c.owner);
+        if (owner != null && owner.getWorld().equals(w)
+                && owner.getLocation().distanceSquared(b.getLocation().add(0.5, 0.5, 0.5)) <= radius * radius) {
+            Component msg = plugin.messages().one(key, owner, resolvers(c));
+            if (msg != Component.empty()) owner.sendActionBar(msg);
+        }
     }
 
     private String remainingLayers(Capture c) {
@@ -243,6 +270,7 @@ public final class CaptureManager {
     /** Вызывается слушателем сразу после установки блока. */
     public void announceStart(Capture c) {
         notifyDefenders(c, "capture.started-defender");
+        alertDefenders(c);
         if (c.state == Capture.State.REACHED) {
             notifyOwner(c, "capture.reached");
         } else {
@@ -251,6 +279,35 @@ public final class CaptureManager {
         if (plugin.getConfig().getBoolean("capture.broadcast-start", false)) {
             for (Component line : plugin.messages().lines("capture.started-broadcast", null, resolvers(c))) {
                 Bukkit.broadcast(line);
+            }
+        }
+    }
+
+    /** Заголовок на экране и звук для онлайн-владельцев (и участников) захватываемого региона. */
+    private void alertDefenders(Capture c) {
+        var cfg = plugin.getConfig();
+        boolean title = cfg.getBoolean("notifications.title.enabled", true);
+        String sound = cfg.getString("notifications.sound", "");
+        TagResolver r = resolvers(c);
+        for (UUID u : defenders(c)) {
+            Player p = Bukkit.getPlayer(u);
+            if (p == null) continue;
+            if (title) {
+                p.showTitle(Title.title(
+                        plugin.messages().one("capture.title-defender", p, r),
+                        plugin.messages().one("capture.subtitle-defender", p, r)));
+            }
+            if (sound != null && !sound.isBlank()) {
+                p.playSound(p.getLocation(), sound, 1f, 1f);
+            }
+        }
+    }
+
+    /** При входе на сервер: предупредить игрока, если его регион сейчас захватывают. */
+    public void warnOnJoin(Player player) {
+        for (Capture c : new ArrayList<>(captures.values())) {
+            if (defenders(c).contains(player.getUniqueId())) {
+                plugin.messages().send(player, "capture.join-warning", resolvers(c));
             }
         }
     }
@@ -288,6 +345,7 @@ public final class CaptureManager {
         inv.setStorageContents(contents);
 
         c.state = Capture.State.COOLDOWN;
+        c.deadline = 0;
         c.endTime = System.currentTimeMillis() + randomDelayMs();
         dirty = true;
         plugin.messages().send(player, "capture.accepted", resolvers(c));
@@ -314,6 +372,17 @@ public final class CaptureManager {
                 if (targetRegion(c) == null) {
                     notifyOwner(c, "capture.target-lost");
                     cancel(c, true);
+                }
+                continue;
+            }
+            if (c.state == Capture.State.WAITING_PAYMENT && c.deadline > 0) {
+                if (now >= c.deadline) {
+                    // ресурс не принесли вовремя: блок ломается, слои удаляются, регион восстанавливается
+                    notifyOwner(c, "capture.timeout");
+                    notifyDefenders(c, "capture.timeout-defender");
+                    cancel(c, true);
+                } else if (actionbar) {
+                    showActionbar(c, w, b, "capture.actionbar-waiting", radius);
                 }
                 continue;
             }
@@ -411,12 +480,13 @@ public final class CaptureManager {
         }
 
         pickRequirement(c);
-        c.state = Capture.State.WAITING_PAYMENT;
+        startWaiting(c);
         notifyOwner(c, "capture.stage-started"); // начался следующий этап
     }
 
     private void reach(Capture c) {
         c.state = Capture.State.REACHED;
+        c.deadline = 0;
         dirty = true;
         notifyOwner(c, "capture.reached");
         notifyDefenders(c, "capture.reached-defender");
@@ -545,6 +615,7 @@ public final class CaptureManager {
             s.set("stage", c.stage);
             s.set("state", c.state.name());
             s.set("end-time", c.endTime);
+            s.set("deadline", c.deadline);
             s.set("req-material", c.reqMaterial.name());
             s.set("req-amount", c.reqAmount);
             s.set("layers", c.layerIds);
@@ -580,6 +651,11 @@ public final class CaptureManager {
                 c.stage = s.getInt("stage");
                 c.state = Capture.State.valueOf(s.getString("state", "WAITING_PAYMENT"));
                 c.endTime = s.getLong("end-time");
+                c.deadline = s.getLong("deadline", 0);
+                // после рестарта даём минимум минуту, чтобы захватчик успел зайти
+                if (c.state == Capture.State.WAITING_PAYMENT && c.deadline > 0) {
+                    c.deadline = Math.max(c.deadline, System.currentTimeMillis() + 60_000L);
+                }
                 Material m = Material.matchMaterial(s.getString("req-material", "DIAMOND"));
                 c.reqMaterial = m != null ? m : Material.DIAMOND;
                 c.reqAmount = Math.max(1, s.getInt("req-amount", 1));

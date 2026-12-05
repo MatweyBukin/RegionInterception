@@ -9,6 +9,7 @@
 #    <region>     — id региона
 #    <stage>      — номер этапа, который сейчас открывается
 #    <layers>     — сколько слоёв уже захвачено
+#    <timeout>    — сколько осталось времени на оплату ресурса (м:сс)
 #    <remaining>  — сколько слоёв осталось до блока региона
 #    <ps-x> <ps-y> <ps-z> — координаты блока региона ProtectionStones
 #    <resource>   — название запрашиваемого ресурса
@@ -56,6 +57,7 @@ capture:
   stage-started:
     - "<prefix> <green><bold>Начался этап <stage></bold></green> <gray>(слоёв до блока региона: <white><remaining></white>)"
     - "<prefix> <gray>Требуется: <white><amount>x <resource></white> <gray>— нажмите <yellow>ПКМ</yellow> по блоку."
+    - "<prefix> <gray>На это даётся: <white><timeout></white><gray>, иначе блок сломается и захват прекратится."
   started-defender: "<prefix> <red><bold>Ваш регион захватывают!</bold></red> <gray>Игрок <white><player></white> поставил блок захвата у <side> границы (<white><x> <y> <z></white>). Сломайте блок, чтобы остановить захват!"
   started-broadcast: "<prefix> <yellow><player></yellow> начал захват региона игрока <white><owners></white>!"
   not-owner: "<prefix> <red>Этот блок захвата принадлежит игроку <white><player></white>."
@@ -74,6 +76,12 @@ capture:
   region-lost: "<prefix> <red>Игрок <white><player></white> захватил ваш регион <white><region></white>."
   target-lost: "<prefix> <red>Захватываемый регион перестал существовать. Захват отменён."
   cancelled: "<prefix> <red>Блок захвата исчез. Захват отменён."
+  timeout: "<prefix> <red>Вы не принесли ресурс вовремя. Блок захвата сломан, захват прекращён."
+  timeout-defender: "<prefix> <green>Захватчик <white><player></white> не принёс ресурс вовремя — захват региона <white><region></white> прекращён."
+  title-defender: "<red><bold>Ваш регион захватывают!"
+  subtitle-defender: "<gray>Игрок <white><player></white> • <white><x> <y> <z>"
+  join-warning: "<prefix> <red><bold>Ваш регион <white><region></white> захватывает игрок <white><player></white>!</bold></red> <gray>Слоёв захвачено: <white><layers></white>, блок захвата: <white><x> <y> <z></white>."
+  actionbar-waiting: "<yellow>Принесите <white><amount>x <resource></white> <gray>• осталось <white><timeout>"
   restored-defender: "<prefix> <green>Захват отменён — ваш регион <white><region></white> восстановлен."
   broken: "<prefix> <red>Блок захвата был сломан игроком <white><breaker></white>. Захват остановлен."
   actionbar: "<yellow>До следующего этапа: <white><seconds></white> сек."
