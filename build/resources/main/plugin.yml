@@ -1,0 +1,25 @@
+name: RegionInterception
+version: '1.0.0'
+main: dev.regioninterception.RegionInterceptionPlugin
+api-version: '26.2'
+description: Захват регионов ProtectionStones слой за слоем
+authors: [RegionInterception]
+depend: [WorldGuard, ProtectionStones]
+softdepend: [PlaceholderAPI]
+
+commands:
+  ri:
+    description: Команды RegionInterception
+    usage: /ri <get|reload>
+    aliases: [regioninterception]
+
+permissions:
+  regioninterception.get:
+    description: Получение блока захвата командой /ri get
+    default: true
+  regioninterception.capture:
+    description: Установка блока захвата и участие в захвате
+    default: true
+  regioninterception.admin:
+    description: Перезагрузка конфигурации, выдача блока другим игрокам
+    default: op

@@ -1,0 +1,90 @@
+# ============================================================
+#  RegionInterception — сообщения
+#  Поддерживаются MiniMessage и PlaceholderAPI (%player_name% и т.д.).
+#  Пустая строка ("") отключает сообщение.
+#
+#  Доступные плейсхолдеры в сообщениях захвата и меню:
+#    <player>     — тот, кто захватывает
+#    <owners>     — владельцы/участники захватываемого региона
+#    <region>     — id региона
+#    <stage>      — номер этапа, который сейчас открывается
+#    <layers>     — сколько слоёв уже захвачено
+#    <remaining>  — сколько слоёв осталось до блока региона
+#    <ps-x> <ps-y> <ps-z> — координаты блока региона ProtectionStones
+#    <resource>   — название запрашиваемого ресурса
+#    <amount>     — нужное количество
+#    <seconds>    — оставшиеся секунды до следующего этапа
+#    <delay-min>, <delay-max> — диапазон задержки из config.yml
+#    <x> <y> <z>  — координаты блока захвата
+#    <side>       — сторона региона (см. sides)
+#    <prefix>     — префикс
+# ============================================================
+
+prefix: "<gradient:#ff5555:#ffaa00><bold>Захват</bold></gradient> <dark_gray>»</dark_gray>"
+
+sides:
+  west: "западной"
+  east: "восточной"
+  north: "северной"
+  south: "южной"
+
+command:
+  usage:
+    - "<prefix> <gray>Команды:"
+    - "<yellow>/ri get <gray>— получить блок захвата"
+    - "<yellow>/ri get <игрок> <gray>— выдать блок игроку"
+    - "<yellow>/ri reload <gray>— перезагрузить конфигурацию"
+  no-permission: "<prefix> <red>У вас нет прав на это действие."
+  player-only: "<prefix> <red>Эту команду может выполнить только игрок."
+  player-not-found: "<prefix> <red>Игрок <white><name></white> не найден."
+  given: "<prefix> <green>Вы получили <white>блок захвата</white>."
+  given-other: "<prefix> <green>Блок захвата выдан игроку <white><name></white>."
+  inventory-full: "<prefix> <yellow>Инвентарь полон — блок выпал на землю."
+  reloaded: "<prefix> <green>Конфигурация перезагружена."
+
+placement:
+  no-permission: "<prefix> <red>Вы не можете устанавливать блок захвата."
+  world-disabled: "<prefix> <red>В этом мире захват регионов отключён."
+  no-region: "<prefix> <red>Блок захвата нужно ставить на границе чужого региона ProtectionStones."
+  own-region: "<prefix> <red>Нельзя захватывать свой регион или регион, где вы участник."
+  limit: "<prefix> <red>У вас уже слишком много активных захватов."
+  duplicate: "<prefix> <red>Вы уже захватываете этот регион."
+  already-captured: "<prefix> <red>Этот регион уже захватывает другой игрок."
+
+capture:
+  # Блок сообщает о начале этапа (при установке — первый этап, затем после каждого слоя)
+  stage-started:
+    - "<prefix> <green><bold>Начался этап <stage></bold></green> <gray>(слоёв до блока региона: <white><remaining></white>)"
+    - "<prefix> <gray>Требуется: <white><amount>x <resource></white> <gray>— нажмите <yellow>ПКМ</yellow> по блоку."
+  started-defender: "<prefix> <red><bold>Ваш регион захватывают!</bold></red> <gray>Игрок <white><player></white> поставил блок захвата у <side> границы (<white><x> <y> <z></white>). Сломайте блок, чтобы остановить захват!"
+  started-broadcast: "<prefix> <yellow><player></yellow> начал захват региона игрока <white><owners></white>!"
+  not-owner: "<prefix> <red>Этот блок захвата принадлежит игроку <white><player></white>."
+  in-progress: "<prefix> <yellow>До следующего этапа осталось <white><seconds></white> сек."
+  accepted: "<prefix> <green>Ресурс принят!</green> <gray>Слой откроется через <white><seconds></white> сек."
+  not-enough: "<prefix> <red>Недостаточно ресурсов! Нужно: <white><amount>x <resource></white>."
+  # Слой региона перешёл к игроку
+  layer-opened: "<prefix> <green>Вам открыт слой <white><layers></white> региона!"
+  layer-lost: "<prefix> <red>У вашего региона <white><region></white> захвачен слой (<white><layers></white>) игроком <white><player></white>!"
+  reached:
+    - "<prefix> <gold><bold>Захват дошёл до блока региона!</bold></gold>"
+    - "<prefix> <gray>Сломайте блок региона (<white><ps-x> <ps-y> <ps-z></white>), чтобы забрать регион себе."
+  reached-defender: "<prefix> <red><bold>Захват региона <white><region></white> дошёл до вашего блока региона!</bold></red> <gray>Игрок <white><player></white> может забрать регион."
+  reached-hint: "<prefix> <yellow>Сломайте блок региона (<white><ps-x> <ps-y> <ps-z></white>), чтобы забрать регион."
+  region-claimed: "<prefix> <green><bold>Регион захвачен!</bold></green> <gray>Теперь он принадлежит вам."
+  region-lost: "<prefix> <red>Игрок <white><player></white> захватил ваш регион <white><region></white>."
+  target-lost: "<prefix> <red>Захватываемый регион перестал существовать. Захват отменён."
+  cancelled: "<prefix> <red>Блок захвата исчез. Захват отменён."
+  restored-defender: "<prefix> <green>Захват отменён — ваш регион <white><region></white> восстановлен."
+  broken: "<prefix> <red>Блок захвата был сломан игроком <white><breaker></white>. Захват остановлен."
+  actionbar: "<yellow>До следующего этапа: <white><seconds></white> сек."
+
+menu:
+  title: "<dark_red>Захват региона <gray>• <white>этап <stage>"
+  item-name: "<yellow><amount>x <resource>"
+  item-lore:
+    - "<gray>Нажмите, чтобы отдать ресурс"
+    - "<gray>и перейти к следующему этапу."
+    - ""
+    - "<gray>Пройдено слоёв: <white><layers>"
+    - "<gray>Осталось до блока региона: <white><remaining>"
+    - "<gray>Ожидание после оплаты: <white><delay-min>-<delay-max> сек."
