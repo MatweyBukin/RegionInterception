@@ -11,6 +11,11 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockBurnEvent;
+import org.bukkit.event.block.BlockFadeEvent;
+import org.bukkit.event.block.BlockFromToEvent;
+import org.bukkit.event.block.LeavesDecayEvent;
+import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
@@ -33,6 +38,11 @@ public final class CaptureListener implements Listener {
     }
 
     private CaptureManager captures() { return plugin.captures(); }
+
+    /** capture.protect-block: блок захвата защищён от всех, кроме захватчика. */
+    private boolean protect() {
+        return plugin.getConfig().getBoolean("capture.protect-block", true);
+    }
 
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
@@ -67,14 +77,15 @@ public final class CaptureListener implements Listener {
             return;
         }
 
-        RegionUtil.Scan scan = RegionUtil.scan(b.getWorld(), b, p.getUniqueId(),
-                Math.max(0, cfg.getInt("placement.max-outside-distance", 1)),
-                Math.max(0, cfg.getInt("placement.inner-band", 0)));
+        RegionUtil.Scan scan = RegionUtil.scan(b.getWorld(), b, p.getUniqueId());
 
         if (scan.region() == null) {
             deny(e, p, scan.ownNearby() ? "placement.own-region" : "placement.no-region");
             return;
         }
+        // Если установку обычного блока здесь запретила защита — захват тоже не начинаем
+        if (e.isCancelled()) return;
+
         // Один регион — один блок захвата
         Capture existing = captures().captureOf(scan.region().getId());
         if (existing != null) {
@@ -82,10 +93,6 @@ public final class CaptureListener implements Listener {
                     ? "placement.duplicate" : "placement.already-captured");
             return;
         }
-
-        // Позиция подходит — разрешаем установку, даже если её отменила защита региона
-        e.setCancelled(false);
-        e.setBuild(true);
 
         Capture c = captures().create(p, b, scan.region(), scan.side());
         captures().announceStart(c);
@@ -193,18 +200,56 @@ public final class CaptureListener implements Listener {
         if (c != null) captures().broken(c, e.getPlayer());
     }
 
+    /** Ломать блок захвата может только захватчик (если включена защита). */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    public void onBreakProtect(BlockBreakEvent e) {
+        if (!protect()) return;
+        Capture c = captures().at(e.getBlock());
+        if (c == null || e.getPlayer().getUniqueId().equals(c.owner)) return;
+        e.setCancelled(true);
+        plugin.messages().send(e.getPlayer(), "capture.protected", captures().resolvers(c));
+    }
+
     @EventHandler(ignoreCancelled = true)
     public void onEntityExplode(EntityExplodeEvent e) {
-        e.blockList().removeIf(b -> captures().at(b) != null);
+        if (protect()) e.blockList().removeIf(b -> captures().at(b) != null);
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onBlockExplode(BlockExplodeEvent e) {
-        e.blockList().removeIf(b -> captures().at(b) != null);
+        if (protect()) e.blockList().removeIf(b -> captures().at(b) != null);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBurn(BlockBurnEvent e) {
+        if (protect() && captures().at(e.getBlock()) != null) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onFade(BlockFadeEvent e) {
+        if (protect() && captures().at(e.getBlock()) != null) e.setCancelled(true);
+    }
+
+    /** Жидкости (вода, лава) не должны сносить блок захвата. */
+    @EventHandler(ignoreCancelled = true)
+    public void onLiquidFlow(BlockFromToEvent e) {
+        if (protect() && captures().at(e.getToBlock()) != null) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onLeavesDecay(LeavesDecayEvent e) {
+        if (protect() && captures().at(e.getBlock()) != null) e.setCancelled(true);
+    }
+
+    /** Эндермены, визеры, падающие блоки, зомби и другие мобы, меняющие блоки. */
+    @EventHandler(ignoreCancelled = true)
+    public void onEntityChangeBlock(EntityChangeBlockEvent e) {
+        if (protect() && captures().at(e.getBlock()) != null) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onPistonExtend(BlockPistonExtendEvent e) {
+        if (!protect()) return;
         for (Block b : e.getBlocks()) {
             if (captures().at(b) != null) { e.setCancelled(true); return; }
         }
@@ -212,6 +257,7 @@ public final class CaptureListener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onPistonRetract(BlockPistonRetractEvent e) {
+        if (!protect()) return;
         for (Block b : e.getBlocks()) {
             if (captures().at(b) != null) { e.setCancelled(true); return; }
         }

@@ -41,28 +41,27 @@ final class RegionUtil {
     }
 
     /**
-     * Ищет чужой PS-регион, на границе которого стоит блок.
+     * Ищет чужой PS-регион, к границе которого вплотную СНАРУЖИ стоит блок.
      * Возвращает Scan с region == null, если подходящего региона нет.
      */
-    static Scan scan(World world, Block block, UUID player, int outside, int inner) {
+    static Scan scan(World world, Block block, UUID player) {
         RegionManager rm = manager(world);
         if (rm == null) return new Scan(null, null, false);
 
-        int reach = Math.max(1, Math.max(outside, inner));
         int x = block.getX(), y = block.getY(), z = block.getZ();
         ProtectedCuboidRegion probe = new ProtectedCuboidRegion("ri_probe",
-                BlockVector3.at(x - reach, y - reach, z - reach),
-                BlockVector3.at(x + reach, y + reach, z + reach));
+                BlockVector3.at(x - 1, y, z - 1), BlockVector3.at(x + 1, y, z + 1));
 
         boolean own = false;
         for (ProtectedRegion r : rm.getApplicableRegions(probe).getRegions()) {
             if (!isPs(r) || r.getType() != RegionType.CUBOID) continue;
+            Capture.Side side = sideOf(r, x, y, z);
+            if (side == null) continue;
             if (r.getOwners().contains(player) || r.getMembers().contains(player)) {
                 own = true;
                 continue;
             }
-            Capture.Side side = sideOf(r, x, y, z, outside, inner);
-            if (side != null) return new Scan(r, side, own);
+            return new Scan(r, side, own);
         }
         return new Scan(null, null, own);
     }
@@ -96,30 +95,22 @@ final class RegionUtil {
         return Math.max(0, left);
     }
 
-    /** Определяет, у какой стороны региона находится блок (или null, если не на границе). */
-    static Capture.Side sideOf(ProtectedRegion r, int x, int y, int z, int outside, int inner) {
+    /**
+     * Определяет, у какой стороны региона находится блок. Подходит только первый блок
+     * СНАРУЖИ (вплотную к границе) на высоте региона; внутри региона — null.
+     */
+    static Capture.Side sideOf(ProtectedRegion r, int x, int y, int z) {
         BlockVector3 mn = r.getMinimumPoint();
         BlockVector3 mx = r.getMaximumPoint();
-        if (y < mn.y() - outside || y > mx.y() + outside) return null;
+        if (y < mn.y() || y > mx.y()) return null;
 
         boolean inX = x >= mn.x() && x <= mx.x();
         boolean inZ = z >= mn.z() && z <= mx.z();
 
-        Capture.Side best = null;
-        int bestOut = Integer.MIN_VALUE;
-
-        if (inZ) {
-            int w = mn.x() - x;
-            if (w >= -inner && w <= outside && w > bestOut) { best = Capture.Side.WEST; bestOut = w; }
-            int e = x - mx.x();
-            if (e >= -inner && e <= outside && e > bestOut) { best = Capture.Side.EAST; bestOut = e; }
-        }
-        if (inX) {
-            int n = mn.z() - z;
-            if (n >= -inner && n <= outside && n > bestOut) { best = Capture.Side.NORTH; bestOut = n; }
-            int s = z - mx.z();
-            if (s >= -inner && s <= outside && s > bestOut) { best = Capture.Side.SOUTH; bestOut = s; }
-        }
-        return best;
+        if (inZ && x == mn.x() - 1) return Capture.Side.WEST;
+        if (inZ && x == mx.x() + 1) return Capture.Side.EAST;
+        if (inX && z == mn.z() - 1) return Capture.Side.NORTH;
+        if (inX && z == mx.z() + 1) return Capture.Side.SOUTH;
+        return null;
     }
 }

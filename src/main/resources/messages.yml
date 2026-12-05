@@ -46,7 +46,7 @@ command:
 placement:
   no-permission: "<prefix> <red>Вы не можете устанавливать блок захвата."
   world-disabled: "<prefix> <red>В этом мире захват регионов отключён."
-  no-region: "<prefix> <red>Блок захвата нужно ставить на границе чужого региона ProtectionStones."
+  no-region: "<prefix> <red>Блок захвата нужно ставить снаружи вплотную к границе чужого региона ProtectionStones."
   own-region: "<prefix> <red>Нельзя захватывать свой регион или регион, где вы участник."
   limit: "<prefix> <red>У вас уже слишком много активных захватов."
   duplicate: "<prefix> <red>Вы уже захватываете этот регион."
@@ -82,6 +82,7 @@ capture:
   subtitle-defender: "<gray>Игрок <white><player></white> • <white><x> <y> <z>"
   join-warning: "<prefix> <red><bold>Ваш регион <white><region></white> захватывает игрок <white><player></white>!</bold></red> <gray>Слоёв захвачено: <white><layers></white>, блок захвата: <white><x> <y> <z></white>."
   actionbar-waiting: "<yellow>Принесите <white><amount>x <resource></white> <gray>• осталось <white><timeout>"
+  protected: "<prefix> <red>Блок захвата может сломать только захватчик — <white><player></white>."
   restored-defender: "<prefix> <green>Захват отменён — ваш регион <white><region></white> восстановлен."
   broken: "<prefix> <red>Блок захвата был сломан игроком <white><breaker></white>. Захват остановлен."
   actionbar: "<yellow>До следующего этапа: <white><seconds></white> сек."
